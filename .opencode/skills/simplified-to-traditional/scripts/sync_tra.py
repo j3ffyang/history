@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Sync a Simplified-Chinese article to its Traditional-Chinese twin.
-The same file is used by both history and ai-thoughts (keep them byte-identical).
+This history repository maintains its own edition-specific corrections.
 
-Source of truth : docs/<YYMMDD-slug>-zh-hans.md   (bare .md is English in ai-thoughts)
+Source of truth : docs/<YYMMDD-slug>-zh-hans.md
 Generated twin  : docs/<YYMMDD-slug>-zh-hant.md
 
 What it does:
@@ -97,6 +97,27 @@ OVERRIDES = [
 # the lint stays low-noise.
 HOT_LIST = "雲幹髮複隻係繫錶製鬥穀餘鬆瀋鍾劃衝儘麵臺噁鬱鹹纖兇僕"
 
+# Keep edition-specific readings local to the article that cites them.
+ARTICLE_OVERRIDES = {
+    "261227-hlm-four-poets-zh-hans.md": [
+        ("你且別唸", "你且別念"),
+        ("那捲杜詩", "那卷杜詩"),
+        ("同一回里", "同一回裡"),
+        ("露初**幹**", "露初**乾**"),
+        ("寒、盤、幹、欄、看", "寒、盤、乾、欄、看"),
+        ("閒步", "閑步"),
+        ("閒閒罷", "閑閑罷"),
+        ("'閒'", "'閑'"),
+        ('"閒"', '"閑"'),
+        ("原可詫異，餘亦詫異", "原可詫異，余亦詫異"),
+        ("前頭有悽楚", "前頭有淒楚"),
+        ("蝦鬚鐲", "蝦須鐲"),
+        ("割腥啖羶", "割腥啖膻"),
+        ("情誤思遊藝", "情誤思游藝"),
+        ("品笛感悽清", "品笛感淒清"),
+    ],
+}
+
 
 def lint_traditional(text: str) -> list[str]:
     """Return one warning per risky Traditional form found, with context."""
@@ -109,9 +130,10 @@ def lint_traditional(text: str) -> list[str]:
     return warnings
 
 
-def apply_overrides(text: str) -> str:
-    for src, dst in OVERRIDES:
-        text = text.replace(src, dst)
+def apply_overrides(text: str, filename: str) -> str:
+    for rules in (OVERRIDES, ARTICLE_OVERRIDES.get(filename, ())):
+        for src, dst in rules:
+            text = text.replace(src, dst)
     return text
 
 
@@ -158,6 +180,64 @@ def to_traditional(text: str) -> str:
     return proc.stdout.decode("utf-8")
 
 
+# Markdown inline links, reference definitions, autolinks, and standalone URLs.
+# Protect the entire destination, including Chinese paths, queries, and fragments.
+DESTINATION = re.compile(
+    r"(?P<prefix>\]\([ \t]*|^ {0,3}\[[^\]\n]+\]:[ \t]*|(?:<|(?<!\S))(?=https?://))"
+    r"(?P<target><[^>\n]+>|(?:[^\s()<>\\]|\\.|\([^\s()]*\))+)",
+    re.MULTILINE,
+)
+WIKISOURCE = re.compile(r"^(https?://zh\.wikisource\.org/)zh-hans/")
+
+
+def convert_markdown(body: str, filename: str) -> str:
+    """Convert the visible text. Restore destinations after all spelling fixes."""
+    targets = []
+    marker = "\ue000"
+    while marker in body:
+        marker += "\ue000"
+
+    def protect(match: re.Match) -> str:
+        target = match["target"]
+        wrapped = target.startswith("<")
+        url = target[1:-1] if wrapped else target
+        url = WIKISOURCE.sub(r"\1zh-hant/", url)
+        targets.append(f"<{url}>" if wrapped else url)
+        return f"{match['prefix']}{marker}{len(targets) - 1}{marker}"
+
+    masked = DESTINATION.sub(protect, body)
+    text = apply_overrides(to_traditional(masked), filename)
+    return re.sub(marker + r"(\d+)" + marker, lambda m: targets[int(m[1])], text)
+
+
+def boundary_warnings(source: str, twin: str, filename: str) -> list[str]:
+    """Compare rendered phrases with a second conversion without inline markup."""
+    def visible(line: str) -> str:
+        line = re.sub(r"!?\[([^\]\n]+)\]\([^\n)]*\)", r"\1", line)
+        return re.sub(r"(\*{1,3}|_{1,3})([^\n*_]+?)\1", r"\2", line)
+
+    candidates = []
+    for number, (original, converted) in enumerate(
+        zip(source.splitlines(), twin.splitlines()), 1
+    ):
+        if LINK_RE.match(original):
+            continue
+        plain = visible(original)
+        if plain != original:
+            candidates.append((number, plain, visible(converted)))
+    if not candidates:
+        return []
+
+    # Batch the second pass into one OpenCC call. Never rewrite from this view.
+    plain_text = "\n".join(line for _, line, _ in candidates)
+    expected = convert_markdown(plain_text, filename).split("\n")
+    warnings = []
+    for (number, _, actual), other in zip(candidates, expected):
+        if actual != other:
+            warnings.append(f"line {number}: Markdown may change the reading; compare with plain text")
+    return warnings
+
+
 def twin_path(src: Path) -> Path:
     name = src.name
     if name.endswith("-zh-hans.md"):
@@ -176,7 +256,7 @@ def build(src: Path) -> tuple[str, str, Path, str]:
     src_out = with_link(src_text, src_link)
 
     body = strip_link_lines(src_text)
-    tra_body = apply_overrides(to_traditional(body))
+    tra_body = convert_markdown(body, src.name)
     tra_title = h1_title(tra_body)
     tra_link = f"> 簡體版：[{tra_title}]({base}{src.name})"
     twin_out = with_link(tra_body, tra_link)
@@ -187,15 +267,15 @@ def build(src: Path) -> tuple[str, str, Path, str]:
 def report_lint(warnings: list[str]) -> None:
     if not warnings:
         return
-    print(f"⚠ {len(warnings)} ambiguous form(s) to verify — pin a fix in OVERRIDES if wrong:")
+    print(f"⚠ {len(warnings)} items to review in context (not sync failures):")
     for w in warnings:
         print("  -", w)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("source", help="path to the -zh-hans.md (or bare .md) Simplified article")
-    ap.add_argument("--check", action="store_true", help="report drift; do not write")
+    ap.add_argument("source", help="path to the Simplified article ending in -zh-hans.md")
+    ap.add_argument("--check", action="store_true", help="check both cross-links and the Traditional file without writing")
     args = ap.parse_args()
 
     src = Path(args.source)
@@ -204,6 +284,7 @@ def main() -> int:
 
     src_text, src_out, twin, twin_out = build(src)
     lint = lint_traditional(twin_out)
+    lint.extend(boundary_warnings(src_out, twin_out, src.name))
 
     if args.check:
         problems: list[str] = []
