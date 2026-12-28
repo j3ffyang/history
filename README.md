@@ -1,8 +1,10 @@
 # history
 
-A collection of historical and literary articles — Five Dynasties & Ten Kingdoms, silk, *Dream of the Red Chamber*, and Chinese classical literature. All articles are in Chinese.
+These Chinese essays explore the Five Dynasties and Ten Kingdoms, silk, *Dream of the Red Chamber*, and classical Chinese literature.
 
-Articles live in [`docs/`](docs/); images for each article live in [`imgs/`](imgs/) and follow the same `YYMMDD-slug` naming convention as the articles themselves.
+Articles in [`docs/`](docs/) and their images in [`imgs/`](imgs/) share the `YYMMDD-slug` naming convention.
+
+For articles available in both Simplified and Traditional Chinese, the index links to the Simplified edition. Use the link below either edition's title to switch between the two.
 
 ---
 
@@ -10,6 +12,7 @@ Articles live in [`docs/`](docs/); images for each article live in [`imgs/`](img
 
 | 文章 | 简介 |
 |---|---|
+| [《红楼梦》里的诗疯子、诗呆子、诗魔与诗仙](docs/261227-hlm-four-poets-zh-hans.md) | 从香菱的四个"闲"字，到宝钗的两个"且别"，细读湘云之疯、香菱之呆、黛玉之魔、妙玉之仙 |
 | [前夜已悟，今夜又悟](docs/261117-hlm-baoyu-enlightenment-zh-hans.md) | 细读《红楼梦》第二十一、二十二回：宝玉前夜读《庄子》，今夜又写偈，为什么刚说完无牵挂，又怕别人读不懂？ |
 | [人无癖不可与交，人无疵不可与交](docs/261114-pi-zh-hans.md) | 从张岱的"人无癖不可与交"读到宝玉吃胭脂、黛玉洁癖、妙玉孤癖与石呆子守扇；癖是深情，也是代价 |
 | [北静王水溶](docs/261022-hlm-bei-jing-wang-zh-hans.md) | 从路奠、白蟒袍、鹡鸰念珠到后四十回的回护，读《红楼梦》里北静王水溶的几处出场；末及脂批与索隐的留白 |
