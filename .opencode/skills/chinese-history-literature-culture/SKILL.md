@@ -1,5 +1,6 @@
 ---
 name: chinese-history-literature-culture
+version: 1.0.10
 category: research
 description: >
   Use for Chinese articles on history, literature, and culture (中文历史、文学、文化文章).
